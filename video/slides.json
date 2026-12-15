@@ -1,0 +1,70 @@
+{
+  "slides": [
+    {
+      "title": "Autofit without Claude Code",
+      "bullets": [
+        "A provider-portable Autofit-style experiment loop.",
+        "Planner: open models through Hugging Face Router.",
+        "Executor: TabPFN-4.",
+        "Guardrails: structured JSON plus deterministic fallback."
+      ],
+      "narration": "Autofit Arena is a small provider port of the Autofit idea. The planner does not have to be Claude Code. Here it is an open model through Hugging Face Router, while TabPFN four executes each proposed experiment.",
+      "footer": "Door 3 — Impress the Grandmaster"
+    },
+    {
+      "title": "The loop",
+      "bullets": [
+        "Summarize the CSV schema.",
+        "Ask the planner for exactly one bounded experiment.",
+        "Validate the JSON before any tokens are spent.",
+        "Run TabPFN, score it, and feed the leaderboard back into the next step."
+      ],
+      "narration": "The loop is deliberately constrained. The model sees the schema and the current leaderboard, then proposes one experiment as JSON. Pydantic validates it before execution. Invalid or repetitive output falls back to a deterministic experiment list, so the loop still makes progress with smaller open models.",
+      "footer": "Safe actions: transforms, feature selection, ensemble size, probability balancing"
+    },
+    {
+      "title": "Telco churn result",
+      "bullets": [
+        "baseline: 0.7253 balanced accuracy",
+        "best: 0.7870 balanced accuracy",
+        "delta: +0.0616",
+        "ROC AUC stays near 0.865"
+      ],
+      "narration": "On Telco churn, the baseline reaches zero point seven two five three balanced accuracy. The best planner move reaches zero point seven eight seven zero, a gain of zero point zero six one six. ROC AUC stays near zero point eight six five, which is the interesting part: ranking quality barely moved, but the decision threshold behavior improved a lot.",
+      "footer": "Same split and seed for every experiment"
+    },
+    {
+      "title": "What the planner actually found",
+      "image": "docs/assets/arena_trajectory.png",
+      "bullets": [
+        "The win was probability balancing, not cosmetic feature engineering.",
+        "Frequency and interaction variants clustered just below the best run.",
+        "One invalid over-large ensemble request was caught and the schema was tightened."
+      ],
+      "narration": "The planner did not win by inventing elaborate features. It found the class-balance failure mode. Probability balancing produced the big balanced-accuracy gain. During development one experiment asked for twelve estimators, above the server maximum of eight; that failure is kept visible and the schema now rejects it before spending tokens.",
+      "footer": "Experiment trajectory across five evaluated settings"
+    },
+    {
+      "title": "Scale comparison: Kaggle attrition",
+      "bullets": [
+        "699,689 training rows, 299,867 test rows.",
+        "Local LightGBM holdout ROC AUC: 0.832822.",
+        "A valid Kaggle submission file is generated without using TabPFN tokens.",
+        "This separates small-data experiment planning from large-data local boosting."
+      ],
+      "narration": "I also added a Kaggle companion baseline on the current playground attrition data. LightGBM reaches zero point eight three two eight holdout ROC AUC across almost seven hundred thousand rows. It is not part of the Arena score; it is there to compare scale and cost honestly.",
+      "footer": "Playground Series S6E12 companion experiment"
+    },
+    {
+      "title": "Why this is useful",
+      "bullets": [
+        "The optimization loop no longer depends on one coding-agent provider.",
+        "The action space is small enough for open models to use reliably.",
+        "Failures are visible, cost is measured, and every experiment can be rerun.",
+        "Repository includes the report, plot, code, and Kaggle baseline."
+      ],
+      "narration": "The useful contribution is portability with guardrails. The optimization loop can run through a different provider, the action space is small enough for open models, failures are visible, and every experiment can be reproduced. The repository includes the report, plots, code, and the Kaggle comparison baseline.",
+      "footer": "github.com/himanshu748/autofit-arena"
+    }
+  ]
+}

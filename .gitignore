@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+data/*.csv
+video/*.mp4
+video/*.mp3
+results/*submission*.csv
+video/*_work/

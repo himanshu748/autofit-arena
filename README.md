@@ -1,0 +1,109 @@
+# Autofit Arena
+
+A provider-portable reimplementation of the Autofit experiment loop for TabPFN. Instead of requiring Claude Code, the planner can run through Hugging Face's OpenAI-compatible router with open models such as `openai/gpt-oss-120b`.
+
+**Video:** [Autofit Arena — provider-portable TabPFN optimization](https://youtu.be/y3kgGl2RKsg)
+
+## What it does
+
+Autofit Arena treats tabular optimization as a constrained experiment loop:
+
+1. summarize the CSV schema for the LLM planner;
+2. ask for one bounded, machine-checkable experiment as JSON;
+3. validate it with Pydantic;
+4. execute it with TabPFN-4;
+5. put the held-out result back on the leaderboard;
+6. repeat with that evidence in context.
+
+The planner is intentionally not free to execute code. Its action space is limited to safe knobs:
+
+- schema cleanup (`drop_ids`)
+- categorical frequency features
+- numeric interaction/ratio features
+- compact feature selection
+- TabPFN ensemble size
+- class-probability balancing
+
+If the LLM returns invalid JSON, repeats itself, or proposes an invalid setting, the runner falls back to a deterministic experiment list. That makes the loop resilient enough to use with smaller open models.
+
+## Demo result: Telco churn
+
+Dataset: IBM Telco customer churn. Same split, seed, and evaluation budget for each experiment. Primary metric: held-out balanced accuracy.
+
+| rank | experiment | balanced acc. | ROC AUC | seconds | idea |
+|---:|---|---:|---:|---:|---|
+| 1 | `balance_probs` | **0.7870** | 0.8651 | 4.8 | Enable probability balancing for class imbalance |
+| 2 | `numeric_interactions_balanced` | 0.7841 | 0.8655 | 4.9 | Numeric interactions + balancing |
+| 3 | `frequency_balanced` | 0.7830 | 0.8642 | 4.9 | Frequency features + balancing |
+| 4 | `drop_ids_balanced` | 0.7775 | 0.8643 | 14.5 | Drop identifier + balancing |
+| 5 | `baseline` | 0.7253 | 0.8651 | 6.5 | Native schema, default TabPFN-4 configuration |
+
+![Experiment trajectory](docs/assets/arena_trajectory.png)
+
+The important part is not that feature engineering magically improved the model. ROC AUC barely moved. The planner instead found the class-balance failure mode: switching on probability balancing improved balanced accuracy from **0.7253 to 0.7870** (**+0.0616**).
+
+One generated experiment was rejected during development because it requested `n_estimators=12`; the TabPFN server allows at most 8. The schema now enforces that limit before spending tokens.
+
+## Kaggle companion baseline
+
+`scripts/kaggle_lightgbm.py` trains a local LightGBM baseline on the current Kaggle Playground attrition data as a scale/cost comparison. On a stratified holdout it reached **0.832822 ROC AUC** across **699,689 training rows**. The submitted file scored **0.83241 public ROC AUC** on Kaggle (`submission ref 59930782`). It writes a valid `results/kaggle_lightgbm_submission.csv`; no TabPFN tokens are needed for that baseline.
+
+For leaderboard context, I also submitted two clearly labeled public-notebook reproductions: Naji's shared OOF blend scored **0.83890** (`59930867`), and the 265-member GenTF bag shared by `goodpjw2008` scored **0.83906** (`59930896`). Those are not presented as original model training; they are reference points for how far the local baseline is from the current public frontier.
+
+This is deliberately separate from the Arena result: the Arena demonstrates small-data experiment planning with TabPFN, while the Kaggle baseline shows what a strong local booster does when hundreds of thousands of rows are available.
+
+## Why another provider?
+
+The original Autofit workflow is centered on Claude Code. This repo keeps the useful part — iterative experiment selection with evidence — but swaps the planner transport for a standard OpenAI-compatible chat endpoint. The default model is `openai/gpt-oss-120b` through Hugging Face Router.
+
+That makes the pattern easier to reuse in places where a coding-agent subscription is unavailable, where an organization standardizes on a different model provider, or where the planner needs to run as a small batch component rather than inside an interactive coding agent.
+
+## Quickstart
+
+```bash
+uv sync
+uv run python scripts/fetch_demo_data.py
+
+export TABPFN_TOKEN=...
+export HF_TOKEN=...
+
+uv run python scripts/run_arena.py data/telco_churn.csv \
+  --target Churn \
+  --iterations 5 \
+  --model openai/gpt-oss-120b
+```
+
+Outputs:
+
+- `results/experiments.jsonl` — every attempted experiment, including failures
+- `results/report.md` — ranked report
+- `docs/assets/arena_trajectory.png` — experiment trajectory plot
+
+For the Kaggle baseline:
+
+```bash
+# Put train.csv and test.csv in /home/ubuntu/kaggle/s6e12 or edit DATA in the script.
+uv run python scripts/kaggle_lightgbm.py
+```
+
+## Design notes
+
+- **Structured action space:** `ExperimentSpec` is validated before execution.
+- **Planner/provider isolation:** `HuggingFaceChat` is a small client; another OpenAI-compatible provider can be added by changing the endpoint and model.
+- **Failure visibility:** failed experiments are kept in `experiments.jsonl` rather than hidden.
+- **Metric honesty:** balanced accuracy is the primary demo metric because the target is imbalanced; ROC AUC is retained as a ranking-quality check.
+- **Budget awareness:** measured service cost is recorded per experiment where available.
+
+## Limitations
+
+- The demo uses one dataset and one seed; it is evidence for the loop, not a broad AutoML benchmark.
+- The feature transformations are intentionally small and conservative. This is not a full feature-engineering search engine.
+- Small open models sometimes produce malformed JSON or duplicate experiment names. The validator and fallback handle that, but a stronger planner model should propose better experiments.
+- The Kaggle LightGBM baseline is a comparator, not a claim that boosted trees replace TabPFN.
+
+## Development
+
+```bash
+uv run pytest -q
+uv run ruff check .
+```
