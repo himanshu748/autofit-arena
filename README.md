@@ -58,6 +58,8 @@ The original Autofit workflow is centered on Claude Code. This repo keeps the us
 
 That makes the pattern easier to reuse in places where a coding-agent subscription is unavailable, where an organization standardizes on a different model provider, or where the planner needs to run as a small batch component rather than inside an interactive coding agent.
 
+Upstream discussion: [PriorLabs/autofit#37 — Make the agent backend provider-pluggable](https://github.com/PriorLabs/autofit/issues/37).
+
 ## Quickstart
 
 ```bash
