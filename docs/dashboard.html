@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autofit Arena results</title>
+<style>
+:root { --fg:#111827; --muted:#6b7280; --line:#e5e7eb; --accent:#2563eb; --bad:#b91c1c; --bg:#fff; --panel:#f9fafb; }
+@media (prefers-color-scheme: dark) { :root { --fg:#e5e7eb; --muted:#9ca3af; --line:#374151; --accent:#60a5fa; --bad:#f87171; --bg:#111827; --panel:#1f2937; } }
+body { font: 15px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); max-width: 1100px; margin: 2rem auto; padding: 0 1rem; }
+h1 { margin-bottom: .2rem; } .sub { color: var(--muted); margin-top: 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem; margin: 1.5rem 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: .7rem .9rem; }
+.k { color: var(--muted); font-size: .8rem; } .v { font-size: 1.25rem; font-weight: 600; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { border-bottom: 1px solid var(--line); padding: .4rem .5rem; text-align: left; vertical-align: top; }
+td:nth-child(n+5):not(.detail) { text-align: right; font-variant-numeric: tabular-nums; }
+tr.failed td { color: var(--bad); } .detail { color: var(--muted); max-width: 320px; word-break: break-word; }
+svg { width: 100%; max-width: 680px; } .grid { stroke: var(--line); }
+.tick { fill: var(--muted); font-size: 11px; } .pt { fill: var(--accent); }
+.best { fill: none; stroke: var(--accent); stroke-dasharray: 4 3; opacity: .6; } .fail { fill: var(--bad); font-size: 14px; }
+pre { background: var(--panel); border: 1px solid var(--line); padding: 1rem; overflow-x: auto; font-size: .82rem; }
+.note { color: var(--muted); font-size: .88rem; }
+</style>
+</head>
+<body>
+<h1>Autofit Arena results</h1>
+<p class="sub">Built from <code>results/experiments.jsonl</code> and <code>results/report.md</code>. No new TabPFN or LLM calls were made to render this page.</p>
+<div class="cards"><div class="card"><div class="k">Experiments</div><div class="v">6 (1 failed)</div></div><div class="card"><div class="k">Baseline bal. acc.</div><div class="v">0.7253</div></div><div class="card"><div class="k">Best bal. acc.</div><div class="v">0.7870 <small><code>balance_probs</code></small></div></div><div class="card"><div class="k">Gain vs baseline</div><div class="v">+0.0616</div></div><div class="card"><div class="k">Measured usage (sum of deltas)</div><div class="v">122,060 tokens</div></div></div>
+<section>
+  <h2>Trajectory</h2>
+  <p class="note">Each dot is one experiment in run order; the dashed line is the best balanced accuracy so far. &#x2715; marks a failed run.</p>
+  <svg viewBox="0 0 640 240" role="img" aria-label="Balanced accuracy by experiment, in run order"><line x1="52" x2="624" y1="200.0" y2="200.0" class="grid"/><text x="46" y="204.0" class="tick" text-anchor="end">0.71</text><line x1="52" x2="624" y1="154.0" y2="154.0" class="grid"/><text x="46" y="158.0" class="tick" text-anchor="end">0.73</text><line x1="52" x2="624" y1="108.0" y2="108.0" class="grid"/><text x="46" y="112.0" class="tick" text-anchor="end">0.76</text><line x1="52" x2="624" y1="62.0" y2="62.0" class="grid"/><text x="46" y="66.0" class="tick" text-anchor="end">0.78</text><line x1="52" x2="624" y1="16.0" y2="16.0" class="grid"/><text x="46" y="20.0" class="tick" text-anchor="end">0.80</text><polyline points="52.0,168.6 166.4,42.6 280.8,42.6 395.2,42.6 509.6,42.6 624.0,42.6" class="best"/><circle cx="52.0" cy="168.6" r="5" class="pt"><title>baseline: 0.7253</title></circle><text x="52.0" y="232" class="tick" text-anchor="middle">1</text><circle cx="166.4" cy="42.6" r="5" class="pt"><title>balance_probs: 0.7870</title></circle><text x="166.4" y="232" class="tick" text-anchor="middle">2</text><circle cx="280.8" cy="48.5" r="5" class="pt"><title>numeric_interactions_balanced: 0.7841</title></circle><text x="280.8" y="232" class="tick" text-anchor="middle">3</text><circle cx="395.2" cy="50.8" r="5" class="pt"><title>frequency_balanced: 0.7830</title></circle><text x="395.2" y="232" class="tick" text-anchor="middle">4</text><circle cx="509.6" cy="61.9" r="5" class="pt"><title>drop_ids_balanced: 0.7775</title></circle><text x="509.6" y="232" class="tick" text-anchor="middle">5</text><text x="624.0" y="202.0" class="fail" text-anchor="middle">&#x2715;<title>native_more_estimators_balanced: failed</title></text><text x="624.0" y="232" class="tick" text-anchor="middle">6</text></svg>
+</section>
+<section>
+  <h2>All experiments, including failures</h2>
+  <table>
+    <thead><tr><th>#</th><th>experiment</th><th>status</th><th>transform</th><th>estimators</th><th>balanced probs</th><th>bal. acc.</th><th>ROC AUC</th><th>seconds</th><th>usage delta</th><th>idea / error</th></tr></thead>
+    <tbody><tr class="ok"><td>1</td><td><code>baseline</code></td><td>ok</td><td>native</td><td>4</td><td>no</td><td>0.7253</td><td>0.8651</td><td>6.5</td><td>24515</td><td class="detail">native schema, default four-estimator TabPFN-4 configuration</td></tr><tr class="ok"><td>2</td><td><code>balance_probs</code></td><td>ok</td><td>native</td><td>4</td><td>yes</td><td>0.7870</td><td>0.8651</td><td>4.8</td><td>24515</td><td class="detail">Enable probability balancing to address class imbalance</td></tr><tr class="ok"><td>3</td><td><code>numeric_interactions_balanced</code></td><td>ok</td><td>numeric_interactions</td><td>8</td><td>yes</td><td>0.7841</td><td>0.8655</td><td>4.9</td><td>24515</td><td class="detail">Add numeric interaction features, enable probability balancing, increase estimators</td></tr><tr class="ok"><td>4</td><td><code>frequency_balanced</code></td><td>ok</td><td>frequency</td><td>8</td><td>yes</td><td>0.7830</td><td>0.8642</td><td>4.9</td><td>24515</td><td class="detail">Apply frequency encoding transform, increase estimators, enable probability balancing</td></tr><tr class="ok"><td>5</td><td><code>drop_ids_balanced</code></td><td>ok</td><td>drop_ids</td><td>8</td><td>yes</td><td>0.7775</td><td>0.8643</td><td>14.5</td><td>24000</td><td class="detail">Remove customerID column, enable probability balancing, moderate number of estimators</td></tr><tr class="failed"><td>6</td><td><code>native_more_estimators_balanced</code></td><td>failed</td><td>native</td><td>12</td><td>yes</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td class="detail">RuntimeError(&quot;Fail to call fit: [HTTP 422] [{&#x27;type&#x27;: &#x27;less_than_equal&#x27;, &#x27;loc&#x27;: (&#x27;body&#x27;, &#x27;task_config&#x27;, &#x27;classification&#x27;, &#x27;tabpfn_config&#x27;, &#x27;n_estimators&#x27;), &#x27;msg&#x27;: &#x27;Input should be less than or equal to 8&#x27;, &#x27;ctx&#x27;: {&#x27;le&#x27;: 8}}]. Report trace ID: 4f9c6501419342a1bff7a385b095d7d1.&quot;)</td></tr></tbody>
+  </table>
+  <p class="note">Usage delta is the change in the account's TabPFN usage reading around each run. It is measured, not estimated, but other jobs on the same account can fall inside that window.</p>
+</section>
+
+<section>
+  <h2>Kaggle companion baseline (separate from the Arena)</h2>
+  <p>Local LightGBM trained in this repo by <code>scripts/kaggle_lightgbm.py</code>.
+  Holdout ROC AUC <b>0.8328</b> on
+  699,689 training rows (best iteration 215).</p>
+  <p class="note">Provenance: only this LightGBM baseline is original training. The public-notebook
+  leaderboard submissions mentioned in the README are labeled reproductions of other people's shared
+  work, kept as reference points; they are not shown here as results of this project.</p>
+</section>
+<section>
+  <h2>Generated report</h2>
+  <pre># Autofit Arena report
+
+Target: `Churn`. Metric: held-out balanced accuracy.
+
+| rank | experiment | balanced acc. | ROC AUC | seconds | cost | idea |
+|---:|---|---:|---:|---:|---:|---|
+| 1 | `balance_probs` | 0.7870 | 0.8651 | 4.8 | 24515 | Enable probability balancing to address class imbalance |
+| 2 | `numeric_interactions_balanced` | 0.7841 | 0.8655 | 4.9 | 24515 | Add numeric interaction features, enable probability balancing, increase estimators |
+| 3 | `frequency_balanced` | 0.7830 | 0.8642 | 4.9 | 24515 | Apply frequency encoding transform, increase estimators, enable probability balancing |
+| 4 | `drop_ids_balanced` | 0.7775 | 0.8643 | 14.5 | 24000 | Remove customerID column, enable probability balancing, moderate number of estimators |
+| 5 | `baseline` | 0.7253 | 0.8651 | 6.5 | 24515 | native schema, default four-estimator TabPFN-4 configuration |
+
+Best: `balance_probs` at 0.7870 balanced accuracy.
+Baseline: 0.7253; delta +0.0616.
+</pre>
+</section>
+</body>
+</html>
