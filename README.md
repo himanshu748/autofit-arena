@@ -80,6 +80,15 @@ Outputs:
 - `results/experiments.jsonl` — every attempted experiment, including failures
 - `results/report.md` — ranked report
 - `docs/assets/arena_trajectory.png` — experiment trajectory plot
+- `docs/dashboard.html` — static dashboard, rebuilt from the two files above with `scripts/build_dashboard.py`
+
+Results dashboard (no TabPFN or LLM calls, no tokens needed):
+
+```bash
+uv run python scripts/build_dashboard.py   # writes docs/dashboard.html
+```
+
+The page shows the summary numbers, the run-order trajectory with the running best, every experiment including the rejected `n_estimators=12` run, the measured usage deltas, the Kaggle LightGBM holdout with its provenance note, and the raw `results/report.md`. Open `docs/dashboard.html` in a browser.
 
 For the Kaggle baseline:
 
