@@ -53,7 +53,7 @@ The important part is not that feature engineering magically improved the model.
 Two honest caveats and one check:
 
 - **Selection on the same split.** All five experiments were scored on the same 600 held-out rows and the best was picked from them, so the +0.0616 is an optimistic estimate of what the winner would score on fresh rows.
-- **The win is calibration, not features.** ROC AUC stayed at 0.865 for every TabPFN-4 experiment; only the decision threshold moved. Balancing helps because about 26% of customers churn.
+- **The win is calibration, not features.** ROC AUC stayed between 0.864 and 0.866 for every TabPFN-4 experiment; mostly the decision threshold moved. Balancing helps because about 26% of customers churn.
 - **The mechanism holds for another model.** `scripts/mechanism_check.py` (no TabPFN calls) trains LightGBM with and without class balancing on the same 1,800 / 600 split procedure over five seeds. Balancing raised balanced accuracy on every seed, by 0.029 on average (0.7058 to 0.7352), and left ROC AUC unchanged (0.8234 vs 0.8245). Results are in `results/mechanism_check.csv`.
 
 The same check puts TabPFN-4's ranking quality in context: on seed 0, LightGBM reaches 0.809 ROC AUC from 1,800 rows, while TabPFN-4 reaches 0.865 on the same seed and split procedure. The planner's choice improved how TabPFN-4 thresholds; TabPFN-4 was already the better ranker.
