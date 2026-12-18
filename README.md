@@ -1,5 +1,11 @@
 # Autofit Arena
 
+[![CI](https://github.com/himanshu748/autofit-arena/actions/workflows/ci.yml/badge.svg)](https://github.com/himanshu748/autofit-arena/actions/workflows/ci.yml)
+
+Advent of TabPFN-4, Door 3 (Impress the Grandmaster).
+
+**In one line:** an open model (`openai/gpt-oss-120b`) planning TabPFN-4 experiments through a plain OpenAI-compatible API found the one setting that mattered on imbalanced churn data, lifting balanced accuracy from **0.7253 to 0.7870** in five bounded experiments and 122,060 measured TabPFN tokens. Every attempt, including the one the server rejected, is kept.
+
 A provider-portable reimplementation of the Autofit experiment loop for TabPFN. Instead of requiring Claude Code, the planner can run through Hugging Face's OpenAI-compatible router with open models such as `openai/gpt-oss-120b`.
 
 **Video:** [Autofit Arena — provider-portable TabPFN optimization](https://youtu.be/y3kgGl2RKsg)
@@ -41,6 +47,18 @@ Dataset: IBM Telco customer churn. Same split, seed, and evaluation budget for e
 ![Experiment trajectory](docs/assets/arena_trajectory.png)
 
 The important part is not that feature engineering magically improved the model. ROC AUC barely moved. The planner instead found the class-balance failure mode: switching on probability balancing improved balanced accuracy from **0.7253 to 0.7870** (**+0.0616**).
+
+### Is the gain real, and is it TabPFN's?
+
+Two honest caveats and one check:
+
+- **Selection on the same split.** All five experiments were scored on the same 600 held-out rows and the best was picked from them, so the +0.0616 is an optimistic estimate of what the winner would score on fresh rows.
+- **The win is calibration, not features.** ROC AUC stayed at 0.865 for every TabPFN-4 experiment; only the decision threshold moved. Balancing helps because about 26% of customers churn.
+- **The mechanism holds for another model.** `scripts/mechanism_check.py` (no TabPFN calls) trains LightGBM with and without class balancing on the same 1,800 / 600 split procedure over five seeds. Balancing raised balanced accuracy on every seed, by 0.029 on average (0.7058 to 0.7352), and left ROC AUC unchanged (0.8234 vs 0.8245). Results are in `results/mechanism_check.csv`.
+
+The same check puts TabPFN-4's ranking quality in context: on seed 0, LightGBM reaches 0.809 ROC AUC from 1,800 rows, while TabPFN-4 reaches 0.865 on the same seed and split procedure. The planner's choice improved how TabPFN-4 thresholds; TabPFN-4 was already the better ranker.
+
+A multi-seed TabPFN-4 repeat of baseline vs `balance_probs` would cost about 25k tokens per run. It needs a `TABPFN_TOKEN` secret in this repository's Actions settings, which is not set yet.
 
 One generated experiment was rejected during development because it requested `n_estimators=12`; the TabPFN server allows at most 8. The schema now enforces that limit before spending tokens.
 
@@ -89,6 +107,12 @@ uv run python scripts/build_dashboard.py   # writes docs/dashboard.html
 ```
 
 The page shows the summary numbers, the run-order trajectory with the running best, every experiment including the rejected `n_estimators=12` run, the measured usage deltas, the Kaggle LightGBM holdout with its provenance note, and the raw `results/report.md`. Open `docs/dashboard.html` in a browser.
+
+For the mechanism check (local LightGBM, no tokens):
+
+```bash
+uv run python scripts/mechanism_check.py   # writes results/mechanism_check.csv
+```
 
 For the Kaggle baseline:
 
