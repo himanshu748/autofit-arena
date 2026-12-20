@@ -12,6 +12,30 @@ A provider-portable reimplementation of the Autofit experiment loop for TabPFN. 
 
 **Video:** [Autofit Arena — provider-portable TabPFN optimization](https://youtu.be/y3kgGl2RKsg)
 
+## Does the threshold tradeoff survive outside the search?
+
+[Reproduce the CPU check](scripts/confirm_threshold.py) · [Inspect the numbers](results/threshold_transfer.json)
+
+I excluded the 1,800 training and 600 validation rows from the original seed-0 split. On the other **4,643 customers**, a local TabPFN v1 model trained on 900 of the original training rows produced these results.
+
+| Decision threshold | Balanced accuracy | Accuracy | Missed churners | False alarms |
+|---|---:|---:|---:|---:|
+| 0.5 | 69.93% | 79.13% | 612 | 357 |
+| Training churn rate (0.2656) | 75.39% | 75.88% | 316 | 804 |
+
+The lower threshold caught 296 more churners and added 447 false alarms. It pays off under a simple loss model when a miss costs more than 447 / 296 ≈ 1.51 false alarms. ROC AUC stays at 0.8323 because the scores are identical. A paired, class-stratified bootstrap with 5,000 draws gives a 95% interval of **+4.14 to +6.78 percentage points** for the balanced accuracy change, conditional on this fitted model and split.
+
+This tests a threshold mechanism on a different model. The original TabPFN-4 gain still needs independent replication. The historical frequency trial computed counts before splitting. The current runner learns frequency maps, feature choices and numeric conversions from training rows alone and gives the planner only training examples. The native baseline and balancing trial did not use frequency features.
+
+Run the check in a separate Python 3.12 environment after fetching the CSV. The legacy package downloads model weights on first use.
+
+```sh
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+python -m pip install scikit-learn==1.6.1 pandas requests
+python -m pip install --no-deps tabpfn==0.1.11
+OMP_NUM_THREADS=3 python scripts/confirm_threshold.py
+```
+
 ## What it does
 
 Autofit Arena treats tabular optimization as a constrained experiment loop:
@@ -55,7 +79,7 @@ The important part is not that feature engineering magically improved the model.
 Two honest caveats and one check:
 
 - **Selection on the same split.** All five experiments were scored on the same 600 held-out rows and the best was picked from them, so the +0.0616 is an optimistic estimate of what the winner would score on fresh rows.
-- **The win is calibration, not features.** ROC AUC stayed between 0.864 and 0.866 for every TabPFN-4 experiment; mostly the decision threshold moved. Balancing helps because about 26% of customers churn.
+- **The gain is in the decisions.** ROC AUC stayed between 0.864 and 0.866 for every TabPFN-4 experiment; mostly the decision threshold moved. Balancing helps because about 26% of customers churn.
 - **The mechanism holds for another model.** `scripts/mechanism_check.py` (no TabPFN calls) trains LightGBM with and without class balancing on the same 1,800 / 600 split procedure over five seeds. Balancing raised balanced accuracy on every seed, by 0.029 on average (0.7058 to 0.7352), and left ROC AUC unchanged (0.8234 vs 0.8245). Results are in `results/mechanism_check.csv`.
 
 The same check puts TabPFN-4's ranking quality in context: on seed 0, LightGBM reaches 0.809 ROC AUC from 1,800 rows, while TabPFN-4 reaches 0.865 on the same seed and split procedure. The planner's choice improved how TabPFN-4 thresholds; TabPFN-4 was already the better ranker.
@@ -95,6 +119,13 @@ uv run python scripts/run_arena.py data/telco_churn.csv \
   --model openai/gpt-oss-120b
 ```
 
+For a different OpenAI-compatible server, pass the full chat endpoint and model name. The custom endpoint uses only `ARENA_PLANNER_KEY` if set. A local server can run without a planner key. TabPFN-4 evaluation still requires service access. The planner receives training schema examples and trial feedback, so use a trusted provider.
+
+```sh
+uv run python scripts/run_arena.py data/telco_churn.csv --target Churn \
+  --planner-url http://localhost:8080/v1/chat/completions --model local --iterations 3
+```
+
 Outputs:
 
 - `results/experiments.jsonl` — every attempted experiment, including failures
@@ -126,7 +157,7 @@ uv run python scripts/kaggle_lightgbm.py
 ## Design notes
 
 - **Structured action space:** `ExperimentSpec` is validated before execution.
-- **Planner/provider isolation:** `HuggingFaceChat` is a small client; another OpenAI-compatible provider can be added by changing the endpoint and model.
+- **Planner/provider isolation:** `HuggingFaceChat` is a small client; use `--planner-url` and `--model` to switch providers without editing code.
 - **Failure visibility:** failed experiments are kept in `experiments.jsonl` rather than hidden.
 - **Metric honesty:** balanced accuracy is the primary demo metric because the target is imbalanced; ROC AUC is retained as a ranking-quality check.
 - **Budget awareness:** measured service cost is recorded per experiment where available.

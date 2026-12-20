@@ -16,7 +16,7 @@ from tabpfn_client import TabPFNClassifier
 from tabpfn_client.service_wrapper import ServiceClient
 
 from autofit_arena import ExperimentSpec, HuggingFaceChat, apply_transform, propose_experiment
-from autofit_arena.core import fallback_experiment, select_features
+from autofit_arena.core import OpenAIPlanner, fallback_experiment, select_features
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
@@ -40,6 +40,25 @@ def positive_index(labels: list[Any]) -> int:
     return len(labels) - 1
 
 
+def split_data(frame, target, train_rows, test_rows, seed):
+    labels = frame[target]
+    if not (0 < test_rows < len(frame) and train_rows > 0):
+        raise ValueError("Use positive train and validation sizes with room for both")
+    train, test, y_train, y_test = train_test_split(
+        frame.drop(columns=[target]), labels,
+        train_size=min(train_rows, len(frame)-test_rows), test_size=test_rows,
+        random_state=seed, stratify=labels if labels.nunique()>1 else None,
+    )
+
+    for col in train:
+        if train[col].dtype == object or pd.api.types.is_string_dtype(train[col].dtype):
+            converted = pd.to_numeric(train[col], errors="coerce")
+            if converted.notna().mean() > 0.9:
+                train[col] = converted
+                test[col] = pd.to_numeric(test[col], errors="coerce")
+    return train, test, y_train, y_test
+
+
 def evaluate_spec(
     frame: pd.DataFrame,
     target: str,
@@ -48,18 +67,9 @@ def evaluate_spec(
     test_rows: int,
     seed: int,
 ) -> dict[str, Any]:
-    y_all = frame[target]
-    X_all = frame.drop(columns=[target])
-    X_all = apply_transform(X_all, spec.transform)
-    stratify = y_all if y_all.nunique() > 1 else None
-    X_train, X_test, y_train, y_test = train_test_split(
-        X_all,
-        y_all,
-        train_size=min(train_rows, len(X_all) - test_rows),
-        test_size=min(test_rows, len(X_all)),
-        random_state=seed,
-        stratify=stratify,
-    )
+    X_train, X_test, y_train, y_test = split_data(frame, target, train_rows, test_rows, seed)
+    X_test = apply_transform(X_test, spec.transform, reference=X_train)
+    X_train = apply_transform(X_train, spec.transform)
     X_train = select_features(X_train, y_train, spec.max_features)
     X_test = X_test[X_train.columns]
 
@@ -88,7 +98,7 @@ def evaluate_spec(
 
 
 def write_report(rows: list[dict[str, Any]], target: str) -> None:
-    leaderboard = sorted(rows, key=lambda row: row["balanced_accuracy"], reverse=True)
+    leaderboard = sorted(rows, key=lambda row: row["balanced_accuracy"] if row["status"] == "ok" else -1, reverse=True)
     lines = [
         "# Autofit Arena report",
         "",
@@ -138,6 +148,7 @@ def main() -> None:
     parser.add_argument("--train-rows", type=int, default=1800)
     parser.add_argument("--test-rows", type=int, default=600)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--planner-url", help="Full OpenAI-compatible chat completions endpoint")
     parser.add_argument("--model", default="openai/gpt-oss-120b")
     args = parser.parse_args()
 
@@ -145,13 +156,15 @@ def main() -> None:
         raise SystemExit("TABPFN_TOKEN is required")
     tabpfn_client.set_access_token(os.environ["TABPFN_TOKEN"])
     frame = pd.read_csv(args.csv)
-    for col in frame.columns:
-        if frame[col].dtype == object:
-            converted = pd.to_numeric(frame[col], errors="coerce")
-            if converted.notna().mean() > 0.9:
-                frame[col] = converted
-
-    llm = HuggingFaceChat(os.environ["HF_TOKEN"], model=args.model) if os.environ.get("HF_TOKEN") else None
+    if args.planner_url:
+        llm = OpenAIPlanner(args.planner_url, args.model, os.getenv("ARENA_PLANNER_KEY", ""))
+    elif os.getenv("HF_TOKEN"):
+        llm = HuggingFaceChat(os.environ["HF_TOKEN"], model=args.model)
+    else:
+        llm = None
+    train, _, labels, _ = split_data(frame, args.target, args.train_rows, args.test_rows, args.seed)
+    planner_frame = train.copy()
+    planner_frame[args.target] = labels
     rows: list[dict[str, Any]] = []
     out = RESULTS / "experiments.jsonl"
     out.write_text("")
@@ -166,11 +179,11 @@ def main() -> None:
         if index < len(planned):
             spec = planned[index]
         else:
-            leaderboard = sorted(rows, key=lambda row: row["balanced_accuracy"], reverse=True)
+            leaderboard = sorted(rows, key=lambda row: row["balanced_accuracy"] if row["status"] == "ok" else -1, reverse=True)
             spec = None
             if llm is not None:
                 try:
-                    candidate = propose_experiment(llm, frame, args.target, leaderboard, args.iterations + 1 - index)
+                    candidate = propose_experiment(llm, planner_frame, args.target, leaderboard, args.iterations + 1 - index)
                     if candidate.name not in {row["name"] for row in rows}:
                         spec = candidate
                 except Exception as exc:  # noqa: BLE001 - the optimizer must survive weak LLM output
@@ -182,13 +195,15 @@ def main() -> None:
             result = evaluate_spec(frame, args.target, spec, args.train_rows, args.test_rows, args.seed)
             row = {"status": "ok", **spec.model_dump(), **result}
         except Exception as exc:  # noqa: BLE001
-            row = {"status": "failed", **spec.model_dump(), "error": repr(exc), "balanced_accuracy": float("nan")}
+            row = {"status": "failed", **spec.model_dump(), "error": repr(exc), "balanced_accuracy": None}
         rows.append(row)
         with out.open("a") as fh:
             fh.write(json.dumps(row) + "\n")
         print(json.dumps(row)[:500], flush=True)
 
     ok_rows = [row for row in rows if row["status"] == "ok"]
+    if not ok_rows:
+        raise SystemExit("No valid trials. Review results/experiments.jsonl")
     write_report(ok_rows, args.target)
     print(f"wrote {RESULTS / 'report.md'}")
 

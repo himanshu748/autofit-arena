@@ -1,0 +1,31 @@
+{
+  "fit": 900,
+  "test": 4643,
+  "auc": 0.8322949862362791,
+  "default": {
+    "threshold": 0.5,
+    "balanced_accuracy": 0.6992926818124707,
+    "accuracy": 0.7912987292698687,
+    "tn_fp_fn_tp": [
+      3054,
+      357,
+      612,
+      620
+    ]
+  },
+  "training_prevalence": {
+    "threshold": 0.26555555555555554,
+    "balanced_accuracy": 0.7538992449942319,
+    "accuracy": 0.7587766530260608,
+    "tn_fp_fn_tp": [
+      2607,
+      804,
+      316,
+      916
+    ]
+  },
+  "paired_95_percent_interval": [
+    0.041371210098535297,
+    0.06778636106637427
+  ]
+}

@@ -22,16 +22,20 @@ class ExperimentSpec(BaseModel):
     max_features: int | None = Field(default=None, ge=5, le=100)
 
 
-class HuggingFaceChat:
-    def __init__(self, token: str, model: str = "meta-llama/Llama-3.1-8B-Instruct") -> None:
-        self.token = token
+class OpenAIPlanner:
+    """One explicit endpoint and credential pair per planner."""
+
+    def __init__(self, endpoint: str, model: str, token: str = "") -> None:
+        self.url = endpoint
         self.model = model
-        self.url = "https://router.huggingface.co/v1/chat/completions"
+        self.token = token
+
 
     def complete(self, system: str, user: str) -> str:
         response = requests.post(
             self.url,
-            headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"},
+            headers={"Authorization": f"Bearer {self.token}"} if self.token else {},
+            allow_redirects=False,
             json={
                 "model": self.model,
                 "messages": [
@@ -45,6 +49,11 @@ class HuggingFaceChat:
         )
         response.raise_for_status()
         return str(response.json()["choices"][0]["message"]["content"])
+
+
+class HuggingFaceChat(OpenAIPlanner):
+    def __init__(self, token: str, model: str = "meta-llama/Llama-3.1-8B-Instruct") -> None:
+        super().__init__("https://router.huggingface.co/v1/chat/completions", model, token)
 
 
 def extract_json(text: str) -> dict[str, Any]:
@@ -79,17 +88,19 @@ def identifier_columns(frame: pd.DataFrame) -> list[str]:
     return cols
 
 
-def apply_transform(X: pd.DataFrame, transform: TransformName) -> pd.DataFrame:
+def apply_transform(X: pd.DataFrame, transform: TransformName, *, reference: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Learn feature choices and frequency maps only on the training partition."""
+    train = X if reference is None else reference
     out = X.copy()
     if transform in {"drop_ids", "full_recipe"}:
-        out = out.drop(columns=[c for c in identifier_columns(out) if c in out.columns], errors="ignore")
+        out = out.drop(columns=[c for c in identifier_columns(train) if c in out.columns], errors="ignore")
     if transform in {"frequency", "full_recipe"}:
-        categorical = [c for c in out.columns if out[c].dtype == object and out[c].nunique(dropna=True) <= 100]
+        categorical = [c for c in out.columns if (pd.api.types.is_string_dtype(train[c].dtype) or train[c].dtype == object) and train[c].nunique(dropna=True) <= 100]
         for col in categorical[:8]:
-            freq = out[col].value_counts(normalize=True)
-            out[f"{col}__frequency"] = out[col].map(freq).astype(float)
+            freq = train[col].value_counts(normalize=True)
+            out[f"{col}__frequency"] = out[col].map(freq).astype(float).fillna(0.0)
     if transform in {"numeric_interactions", "full_recipe"}:
-        numeric = [c for c in out.columns if pd.api.types.is_numeric_dtype(out[c]) and out[c].nunique(dropna=True) > 20]
+        numeric = [c for c in out.columns if pd.api.types.is_numeric_dtype(out[c]) and c in train and train[c].nunique(dropna=True) > 20]
         for left, right in list(itertools.pairwise(numeric))[:4]:
             denom = out[right].replace(0, np.nan)
             out[f"{left}_per_{right}"] = (out[left] / denom).replace([np.inf, -np.inf], np.nan)
@@ -115,7 +126,7 @@ def select_features(X: pd.DataFrame, y: pd.Series, max_features: int | None) -> 
 
 
 def propose_experiment(
-    llm: HuggingFaceChat,
+    llm: OpenAIPlanner,
     frame: pd.DataFrame,
     target: str,
     leaderboard: list[dict[str, Any]],
