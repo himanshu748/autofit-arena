@@ -1,5 +1,7 @@
 # Autofit Arena
 
+**[Rank trials by accuracy, balanced accuracy or AUC](https://himanshu748.github.io/tabpfn-workshop/arena/#lab)** · Interactive replay using recorded results. No API key required.
+
 [![CI](https://github.com/himanshu748/autofit-arena/actions/workflows/ci.yml/badge.svg)](https://github.com/himanshu748/autofit-arena/actions/workflows/ci.yml)
 
 Advent of TabPFN-4, Door 3 (Impress the Grandmaster).
