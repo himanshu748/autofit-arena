@@ -6,11 +6,34 @@
 
 Advent of TabPFN-4, Door 3 (Impress the Grandmaster).
 
-**In one line:** an open model (`openai/gpt-oss-120b`) planning TabPFN-4 experiments through a plain OpenAI-compatible API found the one setting that mattered on imbalanced churn data, lifting balanced accuracy from **0.7253 to 0.7870** in five bounded experiments and 122,060 measured TabPFN tokens. Every attempt, including the one the server rejected, is kept.
-
-A provider-portable reimplementation of the Autofit experiment loop for TabPFN. Instead of requiring Claude Code, the planner can run through Hugging Face's OpenAI-compatible router with open models such as `openai/gpt-oss-120b`.
+An open model (`openai/gpt-oss-120b`) planned TabPFN-4 experiments through Hugging Face Router. Five successful configurations used 122,060 measured tokens in total. The log also retains a failed request. This Python implementation reproduces the iterative Autofit workflow through an OpenAI-compatible endpoint.
 
 **Video:** [Autofit Arena — provider-portable TabPFN optimization](https://youtu.be/y3kgGl2RKsg)
+
+**Track B · Porting the planner.** The TabPFN evidence is the [IBM Telco session](results/report.md) and its [trial log](results/experiments.jsonl). The Kaggle section below documents separate baseline work. Its public notebook scores must not be attributed to TabPFN or the planner.
+
+I told the planner to optimize balanced accuracy and consider class balancing because about a quarter of customers churned. It proposed enabling probability balancing. Against the baseline, that caught 47 more churners at a cost of 76 more false calls on 600 validation rows. The ROC AUC was unchanged. The prompt supplied a hypothesis, and the session tested it alongside competing changes.
+
+## Replay the session without API keys
+
+Use Python 3.12 with the lightweight dependencies below. The registry reads a completed session and exports one validated configuration for a fresh retest. The planner and TabPFN service are only needed to generate new trials.
+
+```sh
+python -m pip install pandas numpy pydantic requests
+PYTHONPATH=src python -m autofit_arena.registry results/experiments.jsonl
+PYTHONPATH=src python -m autofit_arena.registry results/experiments.jsonl --metric roc_auc
+PYTHONPATH=src python -m autofit_arena.registry results/experiments.jsonl --metric accuracy
+```
+
+| Objective | Action within eight seconds | Why |
+|---|---|---|
+| Balanced accuracy | Retest balancing | +0.06163 on the validation set |
+| ROC AUC | Retest numeric interactions with balancing | +0.00036, a small exploratory lead |
+| Accuracy | Hold | No successful alternative improved on baseline |
+
+[Default JSON export](results/retest.json) · [Source](src/autofit_arena/registry.py) · [Tests](tests/test_registry.py)
+
+A hold returns exit status 1 so a pipeline can stop. A retest returns 0 with a configuration compatible with `ExperimentSpec`, plus rejection reasons for each excluded trial. Use `--minimum-gain` to reject small changes. A candidate also has to retain ROC AUC within 0.001 of baseline. The export contains settings only. No model is deployed, and the same validation rows cannot confirm the selected gain.
 
 ## Does the threshold tradeoff survive outside the search?
 
@@ -84,11 +107,11 @@ Two honest caveats and one check:
 
 The same check puts TabPFN-4's ranking quality in context: on seed 0, LightGBM reaches 0.809 ROC AUC from 1,800 rows, while TabPFN-4 reaches 0.865 on the same seed and split procedure. The planner's choice improved how TabPFN-4 thresholds; TabPFN-4 was already the better ranker.
 
-A multi-seed TabPFN-4 repeat of baseline vs `balance_probs` would cost about 25k tokens per run. It needs a `TABPFN_TOKEN` secret in this repository's Actions settings, which is not set yet.
+A multi-seed TabPFN-4 repeat would need additional API usage. The original baseline and balancing trials each used 24,515 tokens.
 
 One generated experiment was rejected during development because it requested `n_estimators=12`; the TabPFN server allows at most 8. The schema now enforces that limit before spending tokens.
 
-## Kaggle companion baseline
+## Kaggle companion baseline for Playground S6E12
 
 `scripts/kaggle_lightgbm.py` trains a local LightGBM baseline on the current Kaggle Playground attrition data as a scale/cost comparison. On a stratified holdout it reached **0.832822 ROC AUC** across **699,689 training rows**. The submitted file scored **0.83241 public ROC AUC** on Kaggle (`submission ref 59930782`). It writes a valid `results/kaggle_lightgbm_submission.csv`; no TabPFN tokens are needed for that baseline.
 

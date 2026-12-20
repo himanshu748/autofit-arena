@@ -1,0 +1,43 @@
+{
+  "objective": "balanced_accuracy",
+  "max_seconds": 8,
+  "minimum_gain": 0,
+  "baseline": 0.725345484105592,
+  "decision": "retest",
+  "audit": [
+    {
+      "name": "balance_probs",
+      "reasons": []
+    },
+    {
+      "name": "numeric_interactions_balanced",
+      "reasons": []
+    },
+    {
+      "name": "frequency_balanced",
+      "reasons": []
+    },
+    {
+      "name": "drop_ids_balanced",
+      "reasons": [
+        "time limit"
+      ]
+    },
+    {
+      "name": "native_more_estimators_balanced",
+      "reasons": [
+        "failed run"
+      ]
+    }
+  ],
+  "configuration": {
+    "name": "balance_probs",
+    "description": "Enable probability balancing to address class imbalance",
+    "transform": "native",
+    "n_estimators": 4,
+    "balance_probabilities": true,
+    "max_features": null
+  },
+  "validation_score": 0.7869764257904419,
+  "gain": 0.06163094168484995
+}
