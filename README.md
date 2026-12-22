@@ -127,6 +127,8 @@ That makes the pattern easier to reuse in places where a coding-agent subscripti
 
 Upstream discussion: [PriorLabs/autofit#37 — Make the agent backend provider-pluggable](https://github.com/PriorLabs/autofit/issues/37).
 
+Prior Labs replied on Dec 16: "we will definitely look into the best way forward. But in the end the internal autofit agent also needs a coding harness. But will keep you posted!" That is a fair limit on this port. Autofit's agent can write arbitrary code inside a coding harness, while this planner only chooses from the fixed `ExperimentSpec` action space. The narrower space is what makes it cheap to validate and run from a plain chat endpoint, but it cannot invent a transformation that the schema does not already allow. No later reply had come in by Dec 22.
+
 ## Quickstart
 
 ```bash
